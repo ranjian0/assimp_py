@@ -78,17 +78,24 @@ jobs:
           path: ./wheelhouse/*.whl
 
   build_wheels_manylinux:
-    name: Build wheels on manylinux2014 for ${{ matrix.arch }}
-    # aarch64 containers run natively on the free arm64 runners
-    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    name: Build manylinux wheels for ${{ matrix.arch }}
+    # aarch64 and riscv64 containers run natively on dedicated runners
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, aarch64]
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+          - arch: riscv64
+            runner: ubuntu-24.04-riscv
     env:
       # cibuildwheel defaults to the manylinux_2_28 image; we build against
       # manylinux2014 (glibc 2.17) for maximum compatibility - our symbol
-      # usage stays within 2.17, so these wheels install everywhere newer too
+      # usage stays within 2.17, so these wheels install everywhere newer too.
+      # riscv64 uses cibuildwheel's default manylinux_2_39 image.
       CIBW_MANYLINUX_X86_64_IMAGE: manylinux2014
       CIBW_MANYLINUX_AARCH64_IMAGE: manylinux2014
       # scope to glibc builds only (the global cpXYZ-* patterns would also
@@ -116,12 +123,18 @@ jobs:
 
   build_wheels_musllinux:
     name: Build wheels on musllinux_1_2 for ${{ matrix.arch }}
-    # aarch64 containers run natively on the free arm64 runners
-    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    # aarch64 and riscv64 containers run natively on dedicated runners
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, aarch64]
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+          - arch: riscv64
+            runner: ubuntu-24.04-riscv
     env:
       # scope to musl builds only (the global cpXYZ-* patterns would also
       # match manylinux identifiers)
@@ -196,13 +209,13 @@ jobs:
 
           wheels=$(ls dist/*.whl | wc -l)
           sdists=$(ls dist/*.tar.gz | wc -l)
-          echo "wheels: $wheels (expected 21), sdists: $sdists (expected 1)"
-          test "$wheels" -eq 21
+          echo "wheels: $wheels (expected 27), sdists: $sdists (expected 1)"
+          test "$wheels" -eq 27
           test "$sdists" -eq 1
 
           # one lane per platform
-          for pattern in manylinux2014_x86_64 manylinux2014_aarch64 \
-                         musllinux_1_2_x86_64 musllinux_1_2_aarch64 \
+          for pattern in manylinux2014_x86_64 manylinux2014_aarch64 manylinux_2_39_riscv64 \
+                         musllinux_1_2_x86_64 musllinux_1_2_aarch64 musllinux_1_2_riscv64 \
                          win_amd64 win_arm64 macosx; do
             n=$(ls dist/ | grep -c "$pattern" || true)
             test "$n" -eq 3 || { echo "expected 3 wheels matching $pattern, got $n"; exit 1; }
